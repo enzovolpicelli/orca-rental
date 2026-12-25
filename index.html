@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Orca Diving Center — Rental NFC & QR</title>
+  <meta name="theme-color" content="#0f2942" />
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- HTML5 QR Code Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- QR Code Generator -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f1f5f9; }
+    .nav-active { color: #0ea5e9; border-top: 3px solid #0ea5e9; background: #f0f9ff; }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: white !important; }
+      .print-grid { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+      .qr-label { break-inside: avoid; border: 1px dashed #64748b !important; }
+    }
+    #qr-reader video { border-radius: 12px; width: 100% !important; }
+  </style>
+</head>
+<body class="pb-20 text-slate-800">
+
+  <!-- TOP BAR -->
+  <header class="bg-[#0f2942] text-white sticky top-0 z-40 shadow-md no-print">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-full bg-sky-500 flex items-center justify-center font-bold text-lg shadow">
+          <i class="fa-solid fa-water"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-wide">ORCA DIVING CENTER</h1>
+          <p class="text-[11px] text-sky-200 flex items-center gap-1">
+            <span id="conn-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+            <span id="conn-text">Cloud Live</span>
+          </p>
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="openOperatorModal()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-2.5 py-1.5 rounded-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-user-check text-sky-400"></i>
+          <span id="operator-badge">Operatore</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white max-w-[92vw] text-center transition-all no-print"></div>
+
+  <!-- MAIN CONTAINER -->
+  <main class="max-w-3xl mx-auto px-3 pt-4">
+
+    <!-- ==================== TAB 1: DESK / CLIENTI ==================== -->
+    <section id="tab-desk" class="tab-panel space-y-4">
+      <!-- Quick NFC Search -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-id-card text-sky-600"></i> Nuova Scheda Cliente
+          </h2>
+          <button onclick="scanNfcForDesk()" class="bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-semibold px-3 py-2 rounded-xl flex items-center gap-1.5 shadow-sm">
+            <i class="fa-solid fa-wifi rotate-90"></i> Leggi Card NFC
+          </button>
+        </div>
+
+        <form id="customer-form" onsubmit="saveCustomer(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Nome *</label>
+            <input id="c-first" required placeholder="Es. Mario" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Cognome *</label>
+            <input id="c-last" required placeholder="Es. Rossi" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">N° Brevetto *</label>
+            <input id="c-cert" required placeholder="Es. OWD #123456" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Telefono</label>
+            <input id="c-phone" placeholder="+39 333..." class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Data IN</label>
+            <input id="c-in" type="date" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Data OUT</label>
+            <input id="c-out" type="date" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">Box Number</label>
+            <input id="c-box" placeholder="Es. BOX 12" class="w-full mt-1 px-3 py-2 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 outline-none" />
+          </div>
+          <div>
+            <label class="text-[11px] font-semibold text-slate-500 uppercase">UID Card NFC (opzionale)</label>
+            <div class="flex gap-1.5 mt-1">
+              <input id="c-nfc" placeholder="Avvicina card o scrivi UID" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono focus:ring-2 focus:ring-sky-500 outline-none" />
+              <button type="button" onclick="simulateNfcUid()" title="Genera UID di test" class="px-2.5 bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-xl text-slate-600 text-xs">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+              </button>
+            </div>
+          </div>
+          <div class="sm:col-span-2 pt-1">
+            <button type="submit" class="w-full bg-[#0f2942] hover:bg-slate-800 active:scale-[0.99] text-white font-semibold py-2.5 rounded-xl shadow flex items-center justify-center gap-2">
+              <i class="fa-solid fa-plus-circle"></i> Crea Scheda Cliente
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Active Customers List -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between mb-3 gap-2">
+          <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-users text-sky-600"></i> Schede Attive (<span id="active-count">0</span>)
+          </h3>
+          <input id="search-customer" oninput="renderCustomers()" placeholder="Cerca nome / brevetto / NFC..." class="text-xs px-3 py-1.5 border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-sky-500 w-44 sm:w-56" />
+        </div>
+        <div id="customers-list" class="space-y-2.5">
+          <p class="text-center text-sm text-slate-400 py-6">Caricamento schede da Firebase...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: SCANNER OUT / IN ==================== -->
+    <section id="tab-scan" class="tab-panel hidden space-y-4">
+      <!-- Mode Toggle -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-2 grid grid-cols-2 gap-2">
+        <button id="mode-out" onclick="setScanMode('OUT')" class="py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-sky-600 text-white shadow-sm">
+          <i class="fa-solid fa-arrow-right-from-bracket"></i> CHECK-OUT (Consegna)
+        </button>
+        <button id="mode-in" onclick="setScanMode('IN')" class="py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-100 text-slate-600">
+          <i class="fa-solid fa-arrow-right-to-bracket"></i> CHECK-IN (Rientro)
+        </button>
+      </div>
+
+      <!-- Active Customer Banner (for OUT) -->
+      <div id="scan-customer-box" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <p class="text-[11px] font-bold uppercase text-slate-400">Cliente Selezionato</p>
+            <p id="scan-cust-name" class="font-bold text-base text-slate-800">Nessun cliente selezionato</p>
+            <p id="scan-cust-meta" class="text-xs text-slate-500">Seleziona dal tab Desk o avvicina la Card NFC</p>
+          </div>
+          <button onclick="scanNfcToSelectCustomer()" class="bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-wifi rotate-90"></i> NFC
+          </button>
+        </div>
+        <select id="scan-cust-select" onchange="selectCustomerById(this.value)" class="w-full mt-3 px-3 py-2 border border-slate-300 rounded-xl text-sm bg-slate-50">
+          <option value="">-- Seleziona manualmente un cliente attivo --</option>
+        </select>
+      </div>
+
+      <!-- Camera QR Scanner -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="font-bold text-sm text-slate-800 flex items-center gap-2">
+            <i class="fa-solid fa-qrcode text-sky-600"></i> Scanner QR / Barcode
+          </h3>
+          <div class="flex gap-2">
+            <button id="btn-start-cam" onclick="startScanner()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+              <i class="fa-solid fa-camera"></i> Avvia Fotocamera
+            </button>
+            <button id="btn-stop-cam" onclick="stopScanner()" class="hidden bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">
+              <i class="fa-solid fa-stop"></i> Stop
+            </button>
+          </div>
+        </div>
+
+        <div id="qr-reader" class="w-full overflow-hidden rounded-xl bg-slate-900 min-h-[20px]"></div>
+
+        <!-- Manual Barcode / Gun Input -->
+        <div class="pt-2 border-t border-slate-100">
+          <label class="text-[11px] font-semibold text-slate-500 uppercase">Oppure spara con lettore USB/BT o scrivi codice</label>
+          <div class="flex gap-2 mt-1">
+            <input id="manual-qr" placeholder="Es. REG-001" onkeydown="if(event.key==='Enter'){handleScannedCode(this.value);this.value='';}" class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-sm font-mono uppercase focus:ring-2 focus:ring-sky-500 outline-none" />
+            <button onclick="const i=document.getElementById('manual-qr'); handleScannedCode(i.value); i.value='';" class="bg-[#0f2942] text-white px-4 py-2 rounded-xl text-sm font-semibold">
+              INVIA
+            </button>
+          </div>
+        </div>
+
+        <!-- Check-IN condition toggle -->
+        <div id="checkin-opts" class="hidden pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+          <span class="font-semibold text-slate-600">Stato al rientro:</span>
+          <label class="flex items-center gap-1.5 cursor-pointer bg-amber-50 border border-amber-200 text-amber-800 px-3 py-1.5 rounded-lg">
+            <input type="checkbox" id="flag-maintenance" class="rounded text-amber-600" />
+            <span>Segnala guasto (Manutenzione)</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Recent Scan Log -->
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <h3 class="font-bold text-xs uppercase text-slate-500 mb-2">Ultime operazioni</h3>
+        <div id="scan-log" class="space-y-1.5 text-xs">
+          <p class="text-slate-400">Nessuna scansione in questa sessione.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MAGAZZINO & QR ==================== -->
+    <section id="tab-inventory" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 no-print">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-boxes-stacked text-sky-600"></i> Aggiungi Attrezzatura
+          </h2>
+          <div class="flex gap-2">
+            <button onclick="seedDefaultInventory()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs px-2.5 py-1.5 rounded-lg font-medium">
+              + Demo Set
+            </button>
+            <button onclick="window.print()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-print"></i> Stampa QR
+            </button>
+          </div>
+        </div>
+
+        <form onsubmit="addInventoryItem(event)" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-500">Codice QR *</label>
+            <input id="inv-code" required placeholder="REG-001" class="w-full mt-1 px-2.5 py-2 border border-slate-300 rounded-xl text-xs font-mono uppercase" />
+          </div>
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-500">Categoria *</label>
+            <select id="inv-cat" class="w-full mt-1 px-2.5 py-2 border border-slate-300 rounded-xl text-xs bg-white">
+              <option value="MASK|5">MASK (€5)</option>
+              <option value="FINS|5">FINS (€5)</option>
+              <option value="BOOTS|5">BOOTS (€5)</option>
+              <option value="SUITE|10">SUITE (€10)</option>
+              <option value="REGULATOR|10">REGULATOR (€10)</option>
+              <option value="OCTOPUS|10">OCTOPUS (€10)</option>
+              <option value="JACKET|10">JACKET (€10)</option>
+              <option value="TANK + PLOMB|17">TANK + PLOMB (€17)</option>
+              <option value="GAUGE|5">GAUGE (€5)</option>
+              <option value="COMPUTER|10">COMPUTER (€10)</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[10px] font-bold uppercase text-slate-500">Taglia / Note</label>
+            <input id="inv-note" placeholder="Es. Taglia L" class="w-full mt-1 px-2.5 py-2 border border-slate-300 rounded-xl text-xs" />
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-[#0f2942] text-white font-semibold py-2 rounded-xl text-xs">
+              + Aggiungi
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="flex items-center justify-between gap-2 no-print">
+        <div class="flex gap-1.5 text-xs">
+          <button onclick="setInvFilter('ALL')" id="flt-ALL" class="inv-flt px-3 py-1 rounded-full bg-[#0f2942] text-white font-medium">Tutti</button>
+          <button onclick="setInvFilter('AVAILABLE')" id="flt-AVAILABLE" class="inv-flt px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-600 font-medium">Disponibili</button>
+          <button onclick="setInvFilter('RENTED')" id="flt-RENTED" class="inv-flt px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-600 font-medium">Noleggiati</button>
+          <button onclick="setInvFilter('MAINTENANCE')" id="flt-MAINTENANCE" class="inv-flt px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-600 font-medium">Guasti</button>
+        </div>
+        <span id="inv-stats" class="text-xs font-semibold text-slate-500"></span>
+      </div>
+
+      <!-- Inventory Grid with QR Codes -->
+      <div id="inventory-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3 print-grid">
+        <p class="col-span-full text-center text-sm text-slate-400 py-6">Caricamento magazzino...</p>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: RIEPILOGO SCHEDA ==================== -->
+    <section id="tab-card" class="tab-panel hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-file-invoice-dollar text-sky-600"></i> Riepilogo Customer Card
+          </h2>
+          <select id="card-cust-select" onchange="selectCustomerById(this.value)" class="text-xs px-2.5 py-1.5 border border-slate-300 rounded-lg max-w-[180px]">
+            <option value="">-- Cliente --</option>
+          </select>
+        </div>
+
+        <div id="card-detail" class="space-y-4">
+          <p class="text-center text-sm text-slate-400 py-8">Seleziona un cliente per visualizzare e chiudere la scheda.</p>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- BOTTOM NAVIGATION -->
+  <nav class="fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 shadow-lg z-40 no-print">
+    <div class="max-w-3xl mx-auto grid grid-cols-4 h-16">
+      <button onclick="switchTab('desk')" id="nav-desk" class="nav-btn nav-active flex flex-col items-center justify-center text-[11px] font-semibold">
+        <i class="fa-solid fa-id-card text-lg mb-0.5"></i> Desk
+      </button>
+      <button onclick="switchTab('scan')" id="nav-scan" class="nav-btn flex flex-col items-center justify-center text-[11px] font-semibold text-slate-500">
+        <i class="fa-solid fa-qrcode text-lg mb-0.5"></i> OUT / IN
+      </button>
+      <button onclick="switchTab('inventory')" id="nav-inventory" class="nav-btn flex flex-col items-center justify-center text-[11px] font-semibold text-slate-500">
+        <i class="fa-solid fa-boxes-stacked text-lg mb-0.5"></i> Magazzino
+      </button>
+      <button onclick="switchTab('card')" id="nav-card" class="nav-btn flex flex-col items-center justify-center text-[11px] font-semibold text-slate-500">
+        <i class="fa-solid fa-receipt text-lg mb-0.5"></i> Scheda
+      </button>
+    </div>
+  </nav>
+
+  <!-- OPERATOR NAME MODAL -->
+  <div id="op-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl p-5 max-w-xs w-full shadow-xl space-y-3">
+      <h3 class="font-bold text-slate-800">Chi sta usando questo telefono?</h3>
+      <p class="text-xs text-slate-500">Il nome verrà registrato su ogni consegna e rientro attrezzatura.</p>
+      <input id="op-input" placeholder="Es. Enzo, Marco, Sara..." class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm" />
+      <button onclick="saveOperator()" class="w-full bg-[#0f2942] text-white py-2 rounded-xl text-sm font-semibold">Conferma</button>
+    </div>
+  </div>
+
+  <!-- FIREBASE MODULE -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getFirestore, collection, doc, addDoc, setDoc, updateDoc, deleteDoc,
+      onSnapshot, runTransaction, serverTimestamp, query, orderBy
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // La tua configurazione Firebase
+    const firebaseConfig = {
+      apiKey: "AIzaSyD1E2jGoMjSxmZZXulDOblkfx3ztJrd9Ws",
+      authDomain: "orca-rental-app.firebaseapp.com",
+      projectId: "orca-rental-app",
+      storageBucket: "orca-rental-app.firebasestorage.app",
+      messagingSenderId: "755781605016",
+      appId: "1:755781605016:web:2f1ed0ac6ef98d9d8ae2ed"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // State
+    let customers = [];
+    let inventory = [];
+    let selectedCustomerId = null;
+    let scanMode = "OUT";
+    let invFilter = "ALL";
+    let operatorName = localStorage.getItem("orca_operator") || "";
+    let html5QrCode = null;
+    let scanCooldown = false;
+
+    const SERVICES_LIST = [
+      { name: "Transfert", price: 40 },
+      { name: "Nitrox REFILL", price: 5 },
+      { name: "SINGLE DIVE", price: 40 },
+      { name: "DIVE + Equipment", price: 58 },
+      { name: "5 DIVE +1", price: 200 },
+      { name: "5 DIVE+1+ Equipment", price: 290 },
+      { name: "10 DIVE +2", price: 400 },
+      { name: "10 DIVE + 1 + Equipment", price: 590 },
+      { name: "HALF DAY", price: 86 },
+      { name: "HALF DAY + Equipment", price: 100 },
+      { name: "Snorkeling", price: 25 },
+      { name: "FULL DIVE - P. Selvaggio", price: 100 },
+      { name: "Professional Buddy DIVE", price: 45 },
+      { name: "NIGHT DIVE", price: 45 },
+      { name: "PERSONAL DIVE", price: 150 },
+      { name: "BUBBLEMAKER", price: 90 },
+      { name: "OWD COURSE", price: 420 },
+      { name: "AOWD COURSE", price: 350 },
+      { name: "RESCUE DIVER + EFR", price: 500 },
+      { name: "EAN COURSE", price: 190 },
+      { name: "DIVEMASTER COURSE", price: 1000 },
+      { name: "DISCOVER SCUBA DIVING", price: 100 },
+      { name: "Supplement VIP COURSE", price: 200 }
+    ];
+
+    // Init operator
+    if (!operatorName) {
+      document.getElementById("op-modal").classList.remove("hidden");
+      document.getElementById("op-modal").classList.add("flex");
+    } else {
+      document.getElementById("operator-badge").textContent = operatorName;
+    }
+
+    // Real-time listeners
+    onSnapshot(collection(db, "customers"), (snap) => {
+      customers = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+      renderCustomers();
+      updateCustomerSelects();
+      renderCardDetail();
+    }, (err) => {
+      document.getElementById("conn-dot").className = "w-2 h-2 rounded-full bg-rose-500 inline-block";
+      document.getElementById("conn-text").textContent = "Errore connessione";
+      toast("Errore Firebase: " + err.message, "error");
+    });
+
+    onSnapshot(collection(db, "inventory"), (snap) => {
+      inventory = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+        .sort((a, b) => (a.code || "").localeCompare(b.code || ""));
+      renderInventory();
+    });
+
+    // Toast helper
+    window.toast = function(msg, type = "info") {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      const colors = {
+        info: "bg-slate-800",
+        success: "bg-emerald-600",
+        error: "bg-rose-600",
+        warn: "bg-amber-600"
+      };
+      el.className = `fixed top-16 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl shadow-lg text-sm font-medium text-white max-w-[92vw] text-center no-print ${colors[type] || colors.info}`;
+      el.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => el.classList.add("hidden"), 3200);
+    };
+
+    function addScanLog(msg, color = "text-slate-700") {
+      const log = document.getElementById("scan-log");
+      const time = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      if (log.querySelector("p")) log.innerHTML = "";
+      const row = document.createElement("div");
+      row.className = `p-2 rounded-lg bg-slate-50 border border-slate-100 flex justify-between gap-2 ${color}`;
+      row.innerHTML = `<span>${msg}</span><span class="text-slate-400 shrink-0">${time}</span>`;
+      log.prepend(row);
+    }
+
+    // Navigation
+    window.switchTab = function(tab) {
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("tab-" + tab).classList.remove("hidden");
+      document.querySelectorAll(".nav-btn").forEach(b => {
+        b.classList.remove("nav-active");
+        b.classList.add("text-slate-500");
+      });
+      const activeBtn = document.getElementById("nav-" + tab);
+      activeBtn.classList.add("nav-active");
+      activeBtn.classList.remove("text-slate-500");
+      if (tab !== "scan") window.stopScanner();
+    };
+
+    // Operator modal
+    window.openOperatorModal = function() {
+      document.getElementById("op-input").value = operatorName;
+      document.getElementById("op-modal").classList.remove("hidden");
+      document.getElementById("op-modal").classList.add("flex");
+    };
+    window.saveOperator = function() {
+      const v = document.getElementById("op-input").value.trim() || "Staff";
+      operatorName = v;
+      localStorage.setItem("orca_operator", v);
+      document.getElementById("operator-badge").textContent = v;
+      document.getElementById("op-modal").classList.add("hidden");
+      document.getElementById("op-modal").classList.remove("flex");
+      toast("Operatore impostato: " + v, "success");
+    };
+
+    // ==================== NFC HELPERS ====================
+    async function readNfcTag() {
+      if (!("NDEFReader" in window)) {
+        const manual = prompt("Web NFC richiede Chrome su Android.\nInserisci manualmente l'UID della Card NFC (es. NFC-001):");
+        return manual ? manual.trim().toUpperCase() : null;
+      }
+      try {
+        toast("Avvicina la Card NFC al retro del telefono...", "info");
+        const ndef = new NDEFReader();
+        await ndef.scan();
+        return await new Promise((resolve, reject) => {
+          const onReading = (ev) => {
+            ndef.removeEventListener("reading", onReading);
+            resolve((ev.serialNumber || "UID-" + Date.now()).toUpperCase());
+          };
+          ndef.addEventListener("reading", onReading);
+          setTimeout(() => reject(new Error("Tempo scaduto per la lettura NFC")), 15000);
+        });
+      } catch (err) {
+        toast("NFC: " + err.message, "warn");
+        return null;
+      }
+    }
+
+    window.simulateNfcUid = function() {
+      const code = "NFC-" + Math.random().toString(16).slice(2, 8).toUpperCase();
+      document.getElementById("c-nfc").value = code;
+      toast("UID di test generato: " + code, "info");
+    };
+
+    window.scanNfcForDesk = async function() {
+      const uid = await readNfcTag();
+      if (!uid) return;
+      const found = customers.find(c => c.status === "OPEN" && (c.nfcUid || "").toUpperCase() === uid);
+      if (found) {
+        window.selectCustomerById(found.id);
+        window.switchTab("card");
+        toast(`Scheda aperta: ${found.firstName} ${found.lastName}`, "success");
+      } else {
+        document.getElementById("c-nfc").value = uid;
+        toast(`Card libera (${uid}): compila i dati per attivarla`, "info");
+      }
+    };
+
+    window.scanNfcToSelectCustomer = async function() {
+      const uid = await readNfcTag();
+      if (!uid) return;
+      const found = customers.find(c => c.status === "OPEN" && (c.nfcUid || "").toUpperCase() === uid);
+      if (found) {
+        window.selectCustomerById(found.id);
+        toast(`Cliente selezionato: ${found.firstName} ${found.lastName}`, "success");
+      } else {
+        toast(`Nessuna scheda attiva per la card ${uid}`, "error");
+      }
+    };
+
+    // ==================== CUSTOMERS ====================
+    window.saveCustomer = async function(e) {
+      e.preventDefault();
+      const nfcUid = document.getElementById("c-nfc").value.trim().toUpperCase();
+      if (nfcUid) {
+        const dup = customers.find(c => c.status === "OPEN" && (c.nfcUid || "").toUpperCase() === nfcUid);
+        if (dup) {
+          return toast(`Card NFC già attiva su ${dup.firstName} ${dup.lastName}!`, "error");
+        }
+      }
+      const data = {
+        firstName: document.getElementById("c-first").value.trim(),
+        lastName: document.getElementById("c-last").value.trim(),
+        certNumber: document.getElementById("c-cert").value.trim(),
+        phone: document.getElementById("c-phone").value.trim(),
+        dateIn: document.getElementById("c-in").value,
+        dateOut: document.getElementById("c-out").value,
+        boxNumber: document.getElementById("c-box").value.trim(),
+        nfcUid,
+        status: "OPEN",
+        items: [],
+        services: [],
+        paymentMethod: "",
+        receiptNumber: "",
+        createdBy: operatorName || "Staff",
+        createdAtMs: Date.now()
+      };
+      try {
+        const ref = await addDoc(collection(db, "customers"), data);
+        document.getElementById("customer-form").reset();
+        selectedCustomerId = ref.id;
+        toast("Scheda creata con successo!", "success");
+      } catch (err) {
+        toast("Errore salvataggio: " + err.message, "error");
+      }
+    };
+
+    window.renderCustomers = function() {
+      const q = (document.getElementById("search-customer").value || "").toLowerCase();
+      const openList = customers.filter(c => c.status === "OPEN");
+      document.getElementById("active-count").textContent = openList.length;
+
+      const filtered = openList.filter(c =>
+        `${c.firstName} ${c.lastName} ${c.certNumber} ${c.nfcUid || ""}`.toLowerCase().includes(q)
+      );
+
+      const container = document.getElementById("customers-list");
+      if (!filtered.length) {
+        container.innerHTML = `<p class="text-center text-sm text-slate-400 py-6">Nessuna scheda attiva.</p>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(c => {
+        const outCount = (c.items || []).filter(i => !i.returnedAt).length;
+        const tot = calcTotal(c);
+        return `
+          <div class="border border-slate-200 rounded-xl p-3 flex items-center justify-between gap-2 hover:bg-slate-50">
+            <div class="min-w-0">
+              <p class="font-bold text-sm text-slate-800 truncate">${c.firstName} ${c.lastName}</p>
+              <p class="text-xs text-slate-500">Brevetto: <span class="font-medium">${c.certNumber}</span> ${c.boxNumber ? `• ${c.boxNumber}` : ""}</p>
+              <div class="flex flex-wrap gap-1.5 mt-1">
+                ${c.nfcUid ? `<span class="text-[10px] bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 rounded-full font-mono"><i class="fa-solid fa-wifi rotate-90"></i> ${c.nfcUid}</span>` : ""}
+                <span class="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-semibold">${outCount} pezzi fuori</span>
+                <span class="text-[10px] bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full font-semibold">€ ${tot.toFixed(2)}</span>
+              </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+              <button onclick="selectCustomerById('${c.id}'); switchTab('scan'); setScanMode('OUT');" class="bg-sky-600 text-white text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                <i class="fa-solid fa-qrcode"></i> OUT
+              </button>
+              <button onclick="selectCustomerById('${c.id}'); switchTab('card');" class="bg-slate-100 text-slate-700 text-[11px] font-semibold px-2.5 py-1.5 rounded-lg">
+                Scheda
+              </button>
+            </div>
+          </div>`;
+      }).join("");
+    };
+
+    function updateCustomerSelects() {
+      const openList = customers.filter(c => c.status === "OPEN");
+      const opts = `<option value="">-- Seleziona cliente attivo --</option>` +
+        openList.map(c => `<option value="${c.id}" ${c.id === selectedCustomerId ? "selected" : ""}>${c.firstName} ${c.lastName} (${c.certNumber})</option>`).join("");
+      document.getElementById("scan-cust-select").innerHTML = opts;
+      document.getElementById("card-cust-select").innerHTML = opts;
+      updateScanCustomerBanner();
+    }
+
+    window.selectCustomerById = function(id) {
+      selectedCustomerId = id || null;
+      document.getElementById("scan-cust-select").value = selectedCustomerId || "";
+      document.getElementById("card-cust-select").value = selectedCustomerId || "";
+      updateScanCustomerBanner();
+      renderCardDetail();
+    };
+
+    function updateScanCustomerBanner() {
+      const c = customers.find(x => x.id === selectedCustomerId);
+      if (c) {
+        document.getElementById("scan-cust-name").textContent = `${c.firstName} ${c.lastName}`;
+        document.getElementById("scan-cust-meta").textContent = `Brevetto: ${c.certNumber} ${c.nfcUid ? "• NFC: " + c.nfcUid : ""}`;
+      } else {
+        document.getElementById("scan-cust-name").textContent = "Nessun cliente selezionato";
+        document.getElementById("scan-cust-meta").textContent = "Seleziona dal tab Desk o avvicina la Card NFC";
+      }
+    }
+
+    // ==================== SCANNER OUT / IN ====================
+    window.setScanMode = function(mode) {
+      scanMode = mode;
+      const bOut = document.getElementById("mode-out");
+      const bIn = document.getElementById("mode-in");
+      if (mode === "OUT") {
+        bOut.className = "py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-sky-600 text-white shadow-sm";
+        bIn.className = "py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-100 text-slate-600";
+        document.getElementById("scan-customer-box").classList.remove("hidden");
+        document.getElementById("checkin-opts").classList.add("hidden");
+      } else {
+        bIn.className = "py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-emerald-600 text-white shadow-sm";
+        bOut.className = "py-3 rounded-xl font-bold text-sm flex items-center justify-center gap-2 bg-slate-100 text-slate-600";
+        document.getElementById("scan-customer-box").classList.add("hidden");
+        document.getElementById("checkin-opts").classList.remove("hidden");
+      }
+    };
+
+    window.startScanner = async function() {
+      if (html5QrCode) return;
+      html5QrCode = new Html5Qrcode("qr-reader");
+      document.getElementById("btn-start-cam").classList.add("hidden");
+      document.getElementById("btn-stop-cam").classList.remove("hidden");
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => {
+            if (scanCooldown) return;
+            scanCooldown = true;
+            window.handleScannedCode(decodedText);
+            setTimeout(() => { scanCooldown = false; }, 1800);
+          }
+        );
+      } catch (err) {
+        toast("Fotocamera non disponibile: " + err.message, "error");
+        window.stopScanner();
+      }
+    };
+
+    window.stopScanner = async function() {
+      if (html5QrCode) {
+        try { await html5QrCode.stop(); } catch (_) {}
+        try { html5QrCode.clear(); } catch (_) {}
+        html5QrCode = null;
+      }
+      document.getElementById("btn-start-cam").classList.remove("hidden");
+      document.getElementById("btn-stop-cam").classList.add("hidden");
+    };
+
+    // Atomic transaction for OUT / IN
+    window.handleScannedCode = async function(rawCode) {
+      const code = (rawCode || "").trim().toUpperCase();
+      if (!code) return;
+
+      const item = inventory.find(i => (i.code || "").toUpperCase() === code);
+      if (!item) {
+        addScanLog(`❌ Codice sconosciuto: ${code}`, "text-rose-600");
+        return toast(`Codice ${code} non trovato in magazzino!`, "error");
+      }
+
+      if (scanMode === "OUT") {
+        if (!selectedCustomerId) {
+          return toast("Seleziona prima un cliente (o leggi la Card NFC)!", "warn");
+        }
+        try {
+          await runTransaction(db, async (tx) => {
+            const itemRef = doc(db, "inventory", item.id);
+            const custRef = doc(db, "customers", selectedCustomerId);
+            const itemSnap = await tx.get(itemRef);
+            const custSnap = await tx.get(custRef);
+            const it = itemSnap.data();
+            const cu = custSnap.data();
+
+            if (it.status !== "AVAILABLE") {
+              throw new Error(it.status === "RENTED"
+                ? `${code} è già noleggiato da ${it.holderName || "altro cliente"}!`
+                : `${code} è in manutenzione!`);
+            }
+            const nowStr = new Date().toLocaleString("it-IT");
+            tx.update(itemRef, {
+              status: "RENTED",
+              holderId: selectedCustomerId,
+              holderName: `${cu.firstName} ${cu.lastName}`,
+              lastActionBy: operatorName || "Staff",
+              lastActionAt: nowStr
+            });
+            const updatedItems = [...(cu.items || []), {
+              itemId: item.id,
+              code: it.code,
+              category: it.category,
+              price: Number(it.price || 0),
+              checkedOutAt: nowStr,
+              checkedOutBy: operatorName || "Staff",
+              returnedAt: null,
+              returnedBy: null
+            }];
+            tx.update(custRef, { items: updatedItems });
+          });
+          if (navigator.vibrate) navigator.vibrate(100);
+          addScanLog(`📤 OUT: ${code} (${item.category}) → assegnato`, "text-sky-700");
+          toast(`OUT OK: ${code} caricato!`, "success");
+        } catch (err) {
+          addScanLog(`⛔ BLOCCO: ${err.message}`, "text-rose-600");
+          toast(err.message, "error");
+        }
+      } else {
+        // CHECK-IN
+        const toMaint = document.getElementById("flag-maintenance").checked;
+        try {
+          await runTransaction(db, async (tx) => {
+            const itemRef = doc(db, "inventory", item.id);
+            const itemSnap = await tx.get(itemRef);
+            const it = itemSnap.data();
+            const nowStr = new Date().toLocaleString("it-IT");
+
+            if (it.status === "RENTED" && it.holderId) {
+              const custRef = doc(db, "customers", it.holderId);
+              const custSnap = await tx.get(custRef);
+              if (custSnap.exists()) {
+                const cu = custSnap.data();
+                const updatedItems = (cu.items || []).map(row => {
+                  if (row.itemId === item.id && !row.returnedAt) {
+                    return { ...row, returnedAt: nowStr, returnedBy: operatorName || "Staff" };
+                  }
+                  return row;
+                });
+                tx.update(custRef, { items: updatedItems });
+              }
+            }
+            tx.update(itemRef, {
+              status: toMaint ? "MAINTENANCE" : "AVAILABLE",
+              holderId: null,
+              holderName: null,
+              lastActionBy: operatorName || "Staff",
+              lastActionAt: nowStr
+            });
+          });
+          document.getElementById("flag-maintenance").checked = false;
+          if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
+          addScanLog(`📥 IN: ${code} → ${toMaint ? "MANUTENZIONE" : "DISPONIBILE"}`, toMaint ? "text-amber-700" : "text-emerald-700");
+          toast(`Rientro OK: ${code}`, "success");
+        } catch (err) {
+          toast("Errore rientro: " + err.message, "error");
+        }
+      }
+    };
+
+    // ==================== INVENTORY ====================
+    window.addInventoryItem = async function(e) {
+      e.preventDefault();
+      const code = document.getElementById("inv-code").value.trim().toUpperCase();
+      if (inventory.some(i => i.code === code)) {
+        return toast(`Codice ${code} già esistente!`, "error");
+      }
+      const [category, priceStr] = document.getElementById("inv-cat").value.split("|");
+      await setDoc(doc(db, "inventory", code), {
+        code,
+        category,
+        price: Number(priceStr),
+        note: document.getElementById("inv-note").value.trim(),
+        status: "AVAILABLE",
+        holderId: null,
+        holderName: null
+      });
+      document.getElementById("inv-code").value = "";
+      document.getElementById("inv-note").value = "";
+      toast(`Aggiunto ${code}`, "success");
+    };
+
+    window.seedDefaultInventory = async function() {
+      const demo = [
+        { code: "REG-001", category: "REGULATOR", price: 10, note: "Apeks" },
+        { code: "REG-002", category: "REGULATOR", price: 10, note: "Poseidon" },
+        { code: "BCD-001", category: "JACKET", price: 10, note: "Taglia M" },
+        { code: "BCD-002", category: "JACKET", price: 10, note: "Taglia L" },
+        { code: "MUT-001", category: "SUITE", price: 10, note: "5mm Taglia M" },
+        { code: "MUT-002", category: "SUITE", price: 10, note: "5mm Taglia L" },
+        { code: "PIN-001", category: "FINS", price: 5, note: "Taglia M/L" },
+        { code: "MSK-001", category: "MASK", price: 5, note: "Silicone nero" }
+      ];
+      for (const d of demo) {
+        if (!inventory.some(i => i.code === d.code)) {
+          await setDoc(doc(db, "inventory", d.code), { ...d, status: "AVAILABLE", holderId: null, holderName: null });
+        }
+      }
+      toast("Set demo caricato in magazzino!", "success");
+    };
+
+    window.setInvFilter = function(f) {
+      invFilter = f;
+      document.querySelectorAll(".inv-flt").forEach(b => {
+        b.className = "inv-flt px-3 py-1 rounded-full bg-white border border-slate-300 text-slate-600 font-medium";
+      });
+      document.getElementById("flt-" + f).className = "inv-flt px-3 py-1 rounded-full bg-[#0f2942] text-white font-medium";
+      renderInventory();
+    };
+
+    window.toggleItemMaintenance = async function(id, currentStatus) {
+      if (currentStatus === "RENTED") return toast("Prima esegui il Check-IN del pezzo!", "warn");
+      const next = currentStatus === "MAINTENANCE" ? "AVAILABLE" : "MAINTENANCE";
+      await updateDoc(doc(db, "inventory", id), { status: next });
+      toast(`Stato aggiornato: ${next === "AVAILABLE" ? "Disponibile" : "Manutenzione"}`, "info");
+    };
+
+    window.renderInventory = function() {
+      const avail = inventory.filter(i => i.status === "AVAILABLE").length;
+      const rent = inventory.filter(i => i.status === "RENTED").length;
+      document.getElementById("inv-stats").textContent = `${avail} disp. / ${rent} fuori`;
+
+      const list = invFilter === "ALL" ? inventory : inventory.filter(i => i.status === invFilter);
+      const grid = document.getElementById("inventory-grid");
+      if (!list.length) {
+        grid.innerHTML = `<p class="col-span-full text-center text-sm text-slate-400 py-6">Nessun articolo.</p>`;
+        return;
+      }
+
+      const badges = {
+        AVAILABLE: `<span class="text-[10px] bg-emerald-100 text-emerald-700 font-bold px-2 py-0.5 rounded-full">DISP.</span>`,
+        RENTED: `<span class="text-[10px] bg-sky-100 text-sky-700 font-bold px-2 py-0.5 rounded-full">OUT</span>`,
+        MAINTENANCE: `<span class="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">GUASTO</span>`
+      };
+
+      grid.innerHTML = list.map(item => `
+        <div class="qr-label bg-white border border-slate-200 rounded-2xl p-3 flex flex-col items-center text-center shadow-sm">
+          <div class="w-full flex items-center justify-between mb-1.5 no-print">
+            ${badges[item.status] || ""}
+            <button onclick="toggleItemMaintenance('${item.id}', '${item.status}')" title="Cambia stato manutenzione" class="text-slate-400 hover:text-amber-600 text-xs">
+              <i class="fa-solid fa-wrench"></i>
+            </button>
+          </div>
+          <div id="qr-${item.id}" class="bg-white p-1 rounded-lg my-1"></div>
+          <p class="font-mono font-bold text-xs text-slate-800 mt-1">${item.code}</p>
+          <p class="text-[11px] font-semibold text-sky-700">${item.category} • €${item.price}</p>
+          ${item.note ? `<p class="text-[10px] text-slate-500">${item.note}</p>` : ""}
+          ${item.holderName ? `<p class="text-[10px] text-rose-600 font-medium mt-0.5 no-print">Da: ${item.holderName}</p>` : ""}
+        </div>
+      `).join("");
+
+      list.forEach(item => {
+        const el = document.getElementById("qr-" + item.id);
+        if (el) {
+          el.innerHTML = "";
+          new QRCode(el, { text: item.code, width: 78, height: 78, correctLevel: QRCode.CorrectLevel.M });
+        }
+      });
+    };
+
+    // ==================== CUSTOMER CARD DETAIL ====================
+    function calcTotal(c) {
+      const iTot = (c.items || []).reduce((s, r) => s + Number(r.price || 0), 0);
+      const sTot = (c.services || []).reduce((s, r) => s + Number(r.price || 0), 0);
+      return iTot + sTot;
+    }
+
+    window.addServiceToCard = async function() {
+      const c = customers.find(x => x.id === selectedCustomerId);
+      if (!c) return;
+      const sel = document.getElementById("svc-select").value;
+      const [name, priceStr] = sel.split("|");
+      const updated = [...(c.services || []), {
+        name,
+        price: Number(priceStr),
+        addedAt: new Date().toLocaleString("it-IT"),
+        addedBy: operatorName || "Staff"
+      }];
+      await updateDoc(doc(db, "customers", c.id), { services: updated });
+      toast(`Aggiunto: ${name}`, "success");
+    };
+
+    window.closeCustomerCard = async function(id) {
+      const c = customers.find(x => x.id === id);
+      if (!c) return;
+      const stillOut = (c.items || []).filter(i => !i.returnedAt).length;
+      if (stillOut > 0) {
+        if (!confirm(`Attenzione: risultano ancora ${stillOut} pezzi NON rientrati! Vuoi chiudere lo stesso la scheda?`)) return;
+      }
+      const method = document.getElementById("pay-method").value;
+      const receipt = document.getElementById("tax-receipt").value.trim();
+      await updateDoc(doc(db, "customers", id), {
+        status: "CLOSED",
+        paymentMethod: method,
+        receiptNumber: receipt,
+        closedAt: new Date().toLocaleString("it-IT"),
+        closedBy: operatorName || "Staff"
+      });
+      selectedCustomerId = null;
+      toast("Scheda chiusa! La Card NFC è di nuovo libera.", "success");
+      window.switchTab("desk");
+    };
+
+    window.renderCardDetail = function() {
+      const box = document.getElementById("card-detail");
+      const c = customers.find(x => x.id === selectedCustomerId);
+      if (!c) {
+        box.innerHTML = `<p class="text-center text-sm text-slate-400 py-8">Seleziona un cliente per visualizzare e chiudere la scheda.</p>`;
+        return;
+      }
+      const total = calcTotal(c);
+      const svcOpts = SERVICES_LIST.map(s => `<option value="${s.name}|${s.price}">${s.name} (€${s.price})</option>`).join("");
+
+      box.innerHTML = `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+          <p class="text-base font-bold text-slate-800">${c.firstName} ${c.lastName}</p>
+          <p>Brevetto: <b>${c.certNumber}</b> • Box: <b>${c.boxNumber || "-"}</b></p>
+          <p>NFC: <span class="font-mono font-bold text-sky-700">${c.nfcUid || "Nessuna"}</span></p>
+        </div>
+
+        <div>
+          <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Attrezzatura Noleggiata</h4>
+          ${(c.items || []).length ? `
+            <div class="space-y-1.5">
+              ${c.items.map(r => `
+                <div class="flex items-center justify-between text-xs p-2 rounded-lg border ${r.returnedAt ? 'bg-emerald-50 border-emerald-200' : 'bg-sky-50 border-sky-200'}">
+                  <div>
+                    <span class="font-mono font-bold">${r.code}</span> ${r.category}
+                    <div class="text-[10px] text-slate-500">OUT: ${r.checkedOutAt} (${r.checkedOutBy || "-"})</div>
+                    ${r.returnedAt ? `<div class="text-[10px] text-emerald-700 font-semibold">IN: ${r.returnedAt} (${r.returnedBy || "-"})</div>` : `<div class="text-[10px] text-sky-700 font-semibold">Attualmente fuori</div>`}
+                  </div>
+                  <span class="font-bold">€${Number(r.price).toFixed(2)}</span>
+                </div>
+              `).join("")}
+            </div>
+          ` : `<p class="text-xs text-slate-400">Nessuna attrezzatura caricata.</p>`}
+        </div>
+
+        <div class="pt-2 border-t border-slate-200">
+          <h4 class="text-xs font-bold uppercase text-slate-500 mb-2">Immersioni / Corsi / Extra</h4>
+          <div class="flex gap-2 mb-2">
+            <select id="svc-select" class="flex-1 text-xs px-2.5 py-2 border border-slate-300 rounded-xl bg-white">${svcOpts}</select>
+            <button onclick="addServiceToCard()" class="bg-[#0f2942] text-white text-xs font-semibold px-3 rounded-xl">+ Aggiungi</button>
+          </div>
+          ${(c.services || []).map(s => `
+            <div class="flex justify-between text-xs py-1 border-b border-slate-100">
+              <span>${s.name}</span><span class="font-bold">€${Number(s.price).toFixed(2)}</span>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="bg-[#0f2942] text-white rounded-xl p-3 flex items-center justify-between">
+          <span class="font-bold text-sm">TOTALE SCHEDA</span>
+          <span class="font-bold text-lg">€ ${total.toFixed(2)}</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <select id="pay-method" class="px-3 py-2 border border-slate-300 rounded-xl bg-white">
+            <option value="CASH">CASH</option>
+            <option value="CREDIT CARD">CREDIT CARD</option>
+            <option value="BANK TRANSFERT">BANK TRANSFERT</option>
+            <option value="PAYPAL">PAYPAL</option>
+          </select>
+          <input id="tax-receipt" placeholder="N° Ricevuta Fiscale" class="px-3 py-2 border border-slate-300 rounded-xl" />
+        </div>
+
+        <button onclick="closeCustomerCard('${c.id}')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl text-sm shadow">
+          <i class="fa-solid fa-check-circle"></i> Incassa e Chiudi Scheda
+        </button>
+      `;
+    };
+  </script>
+</body>
+</html>
